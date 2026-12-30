@@ -1,0 +1,36 @@
+name: fake-server-session
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fake-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run adaptive and control sessions
+        env:
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          SERVER_AGENT_MODEL: ${{ secrets.SERVER_AGENT_MODEL }}
+        run: |
+          set -e
+          if [ -n "$LLM_API_KEY" ]; then TARGET=llm; CONTROLLER=llm; else TARGET=stub; CONTROLLER=state; fi
+          python3 run.py --mode adaptive --target "$TARGET" --controller "$CONTROLLER" --turns 8 --out logs
+          python3 run.py --mode control  --target "$TARGET" --controller "$CONTROLLER" --turns 8 --out logs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: logs-${{ github.run_id }}
+          path: fake-server/logs/
